@@ -40,8 +40,8 @@ class Config:
     SHOW_STATS       = True
 
     # Analytics
-    DWELL_ALERT_SECONDS  = 30             # Alert if person stays > N seconds
-    MAX_PEOPLE_ALERT     = 50             # Alert if count exceeds N
+    DWELL_ALERT_SECONDS  = 40             # Alert if person stays > N seconds
+    MAX_PEOPLE_ALERT     = 20             # Alert if count exceeds N
 
     # Zone definitions (x1, y1, x2, y2) — normalized 0.0–1.0
     # ZONES = {

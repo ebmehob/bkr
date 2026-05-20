@@ -14,7 +14,7 @@ Zone Configurator — полігональні зони.
 import cv2
 import numpy as np
 
-VIDEO_PATH = "videoplayback.mp4"
+VIDEO_PATH = "input/videoplayback.mp4"
 
 zones        = []        # [{name, points:[(x,y),...] у нормалізованих координатах}]
 current_pts  = []        # піксельні точки полігону що малюється зараз

@@ -13,24 +13,22 @@ def _get_device() -> str:
 
 class Config:
     # Model settings
-    MODEL_PATH       = "yolov8n.pt"        # yolov8n/s/m/l/x.pt
+    MODEL_PATH       = "models/yolov8s.pt"        # yolov8n/s/m/l/x.pt
     CONFIDENCE       = 0.4
     IOU_THRESHOLD    = 0.5
     PERSON_CLASS_ID  = 0                   # COCO class 0 = person
     DEVICE           = _get_device()       # "cuda" or "cpu"
 
     # Video / Camera settings
-    SOURCE           = "videoplayback.mp4"                   # 0 = webcam | "path/to/video.mp4"
+    SOURCE           = "input/videoplayback.mp4"                   # 0 = webcam | "path/to/video.mp4"
     OUTPUT_PATH      = "output.mp4"
     FRAME_WIDTH      = 1280
     FRAME_HEIGHT     = 720
     TARGET_FPS       = 30
 
     # ByteTrack settings
-    TRACK_THRESH     = 0.4
-    TRACK_BUFFER     = 30
-    MATCH_THRESH     = 0.8
-    MIN_BOX_AREA     = 10
+    TRACKER_CFG  = "bytetrack.yaml"
+    MIN_TRACK_DWELL_SEC = 1.0
 
     # Visualization
     TRAIL_LENGTH     = 40
@@ -69,3 +67,7 @@ class Config:
         (255,  51, 153), ( 51, 255, 153), (255, 255,  51),
         ( 56, 255,  56),
     ]
+
+    HEATMAP_BLOB_FACTOR = 5      # radius = bbox_height / factor
+    HEATMAP_MIN_RADIUS  = 8      # мінімальний радіус у пікселях
+    HEATMAP_ALPHA       = 0.45   # прозорість overlay

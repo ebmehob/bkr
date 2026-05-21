@@ -1,70 +1,72 @@
-from ultralytics import YOLO
+"""
+YOLOv8 + ByteTrack wrapper.
+Produces a list of TrackObject per frame.
+"""
+
 import numpy as np
+from ultralytics import YOLO
+
+
+class TrackObject:
+    """Lightweight container for one tracked detection."""
+
+    __slots__ = ("track_id", "tlbr", "score", "cls")
+
+    def __init__(self, track_id: int, tlbr: np.ndarray,
+                 score: float, cls: int):
+        self.track_id = track_id
+        self.tlbr     = tlbr      # [x1, y1, x2, y2]
+        self.score    = score
+        self.cls      = cls
+
+    def __repr__(self) -> str:
+        return (f"Track(id={self.track_id}, "
+                f"bbox={self.tlbr.astype(int).tolist()}, "
+                f"conf={self.score:.2f})")
 
 
 class PersonTracker:
-    """
-    Wraps YOLOv8 + ByteTrack.
-    Yields a list of Track objects on each frame.
-    """
+    """Wraps YOLOv8 + ByteTrack and returns TrackObject lists per frame."""
 
-    def __init__(self, model_path: str,
-                 conf: float,
-                 iou: float,
-                 device: str,
-                 tracker_cfg: str = "bytetrack.yaml"):
+    PERSON_CLASS = 0   # COCO class 0 = person
 
+    def __init__(self, model_path: str, conf: float, iou: float,
+                 device: str, tracker_cfg: str):
         self.model       = YOLO(model_path)
         self.conf        = conf
         self.iou         = iou
         self.device      = device
         self.tracker_cfg = tracker_cfg
-        self.PERSON_CLS  = 0
 
-    # ------------------------------------------------------------------
-    def predict(self, frame: np.ndarray) -> list:
-        """
-        Run detection + tracking on one frame.
-        Returns list of ByteTrack track objects (with .track_id, .tlbr, .score).
-        """
+        print(f"[Tracker] model={model_path}  device={device}  "
+              f"conf={conf}  iou={iou}")
+
+    def predict(self, frame: np.ndarray) -> list[TrackObject]:
+        """Run detection + tracking on one frame."""
         results = self.model.track(
-            source    = frame,
-            conf      = self.conf,
-            iou       = self.iou,
-            classes   = [self.PERSON_CLS],
-            tracker   = self.tracker_cfg,
-            device    = self.device,
-            persist   = True,           # keep track state between frames
-            verbose   = False,
+            source  = frame,
+            conf    = self.conf,
+            iou     = self.iou,
+            classes = [self.PERSON_CLASS],
+            tracker = self.tracker_cfg,
+            device  = self.device,
+            persist = True,    # keep ByteTrack state between frames
+            verbose = False,
         )
 
-        tracks = []
-        if results and results[0].boxes is not None:
-            boxes = results[0].boxes
-            if boxes.id is not None:
-                for i in range(len(boxes)):
-                    track = TrackObject(
-                        track_id = int(boxes.id[i].item()),
-                        tlbr     = boxes.xyxy[i].cpu().numpy(),
-                        score    = float(boxes.conf[i].item()),
-                        cls      = int(boxes.cls[i].item()),
-                    )
-                    tracks.append(track)
+        if not results or results[0].boxes is None:
+            return []
 
-        return tracks
+        boxes = results[0].boxes
+        if boxes.id is None:
+            return []
 
-
-class TrackObject:
-    """Lightweight container for a tracked detection."""
-
-    def __init__(self, track_id: int, tlbr: np.ndarray,
-                 score: float, cls: int):
-        self.track_id = track_id
-        self.tlbr     = tlbr       # [x1, y1, x2, y2]
-        self.score    = score
-        self.cls      = cls
-
-    def __repr__(self):
-        return (f"Track(id={self.track_id}, "
-                f"bbox={self.tlbr.astype(int)}, "
-                f"conf={self.score:.2f})")
+        return [
+            TrackObject(
+                track_id = int(boxes.id[i].item()),
+                tlbr     = boxes.xyxy[i].cpu().numpy(),
+                score    = float(boxes.conf[i].item()),
+                cls      = int(boxes.cls[i].item()),
+            )
+            for i in range(len(boxes))
+        ]

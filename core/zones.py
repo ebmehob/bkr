@@ -1,44 +1,51 @@
+"""
+Zone management — polygon hit-testing and per-zone occupancy tracking.
+"""
+
 import cv2
 import numpy as np
 from dataclasses import dataclass, field
-from typing import Dict, List, Tuple
 
 
-@dataclass
+@dataclass(eq=False)   # eq=False avoids numpy array comparison issues
 class Zone:
-    name:      str
-    color:     Tuple[int, int, int]
-    poly_px:   np.ndarray          # shape (N,2) int32 — пікселі
+    name:         str
+    color:        tuple[int, int, int]
+    poly_px:      np.ndarray              # shape (N, 2)  int32
     occupants:    int = 0
     total_visits: int = 0
-    active_ids:   set = field(default_factory=set)
-    _prev_ids:     set = field(default_factory=set)   # ← додати
-
+    active_ids:   set[int] = field(default_factory=set, repr=False)
+    prev_ids:     set[int] = field(default_factory=set, init=False, repr=False)
 
 
 class ZoneManager:
-    ZONE_COLORS = {
-        "Entrance": (0, 255, 0),   "Aisle_1":  (255, 165, 0),
-        "Aisle_2":  (0, 165, 255), "Aisle_3":  (255, 0, 165),
-        "Checkout": (0, 0, 255),   "Produce":  (255, 255, 0),
-        "Dairy":    (0, 255, 255), "Bakery":   (255, 0, 255),
+
+    # Named colors — matched by zone name, case-sensitive
+    ZONE_COLORS: dict[str, tuple[int, int, int]] = {
+        "Entrance":     (  0, 255,   0),
+        "Aisle_1":      (255, 165,   0),
+        "Aisle_2":      (  0, 165, 255),
+        "Aisle_3":      (255,   0, 165),
+        "Checkout":     (  0,   0, 255),
+        "Produce":      (255, 255,   0),
+        "Dairy":        (  0, 255, 255),
+        "Bakery":       (255,   0, 255),
     }
-    DEFAULT_COLORS = [
+
+    # Cycled through when a zone name has no entry in ZONE_COLORS
+    DEFAULT_COLORS: list[tuple[int, int, int]] = [
         (100, 200, 100), (200, 100, 100), (100, 100, 200),
         (200, 200, 100), (100, 200, 200), (200, 100, 200),
     ]
 
     def __init__(self, zone_config: dict, frame_w: int, frame_h: int):
         """
-        zone_config — словник двох можливих форматів:
+        zone_config accepts two formats per zone:
 
-        Прямокутник (старий формат):
-            "Entrance": (x1_norm, y1_norm, x2_norm, y2_norm)
-
-        Полігон (новий формат):
-            "Entrance": [(x1_norm,y1_norm), (x2_norm,y2_norm), ...]
+        Rectangle  →  (x1_norm, y1_norm, x2_norm, y2_norm)
+        Polygon    →  [(x_norm, y_norm), ...]
         """
-        self.zones: Dict[str, Zone] = {}
+        self.zones: dict[str, Zone] = {}
         self._color_idx = 0
 
         for name, shape in zone_config.items():
@@ -46,9 +53,9 @@ class ZoneManager:
             poly_px = self._to_pixel_poly(shape, frame_w, frame_h)
             self.zones[name] = Zone(name=name, color=color, poly_px=poly_px)
 
-    # ── Ініціалізація ──────────────────────────────────────────────────────────
+    # ── Initialisation helpers ────────────────────────────────────────
 
-    def _get_color(self, name: str) -> Tuple[int, int, int]:
+    def _get_color(self, name: str) -> tuple[int, int, int]:
         if name in self.ZONE_COLORS:
             return self.ZONE_COLORS[name]
         color = self.DEFAULT_COLORS[self._color_idx % len(self.DEFAULT_COLORS)]
@@ -57,94 +64,94 @@ class ZoneManager:
 
     @staticmethod
     def _to_pixel_poly(shape, fw: int, fh: int) -> np.ndarray:
-        """Конвертує будь-який формат зони у масив пікселів (N,2) int32."""
-
-        # Прямокутник: (x1n, y1n, x2n, y2n)
-        if (isinstance(shape, (tuple, list))
-                and len(shape) == 4
-                and not isinstance(shape[0], (tuple, list))):
+        """Convert any zone format to a pixel polygon array of shape (N, 2) int32."""
+        # Rectangle: (x1n, y1n, x2n, y2n) — four plain numbers
+        if (
+            isinstance(shape, (tuple, list))
+            and len(shape) == 4
+            and isinstance(shape[0], (int, float))
+        ):
             x1n, y1n, x2n, y2n = shape
-            pts = [
-                (x1n, y1n), (x2n, y1n),
-                (x2n, y2n), (x1n, y2n),
-            ]
+            pts = [(x1n, y1n), (x2n, y1n), (x2n, y2n), (x1n, y2n)]
 
-        # Полігон: [(x1n,y1n), (x2n,y2n), ...]
+        # Polygon: [(x1n, y1n), (x2n, y2n), ...]
         elif isinstance(shape, (tuple, list)):
             pts = shape
 
         else:
-            raise ValueError(f"Unknown zone format: {shape}")
+            raise ValueError(f"Unknown zone format: {shape!r}")
 
         return np.array(
             [[int(x * fw), int(y * fh)] for x, y in pts],
             dtype=np.int32,
         )
 
-    # ── Оновлення кожного кадру ────────────────────────────────────────────────
+    # ── Per-frame update ──────────────────────────────────────────────
 
-    def update(self, tracks: list) -> Dict[str, List[int]]:
-        # Скидаємо поточну зайнятість
-        for z in self.zones.values():
-            z.occupants  = 0
-            z.active_ids.clear()
+    def update(self, tracks: list) -> dict[str, list[int]]:
+        """
+        Assign each track to at most one zone (first polygon match wins).
+        Returns mapping  zone_name → [track_ids currently inside].
+        """
+        for zone in self.zones.values():
+            zone.occupants = 0
+            zone.active_ids.clear()
 
-        zone_map = {name: [] for name in self.zones}
+        zone_map: dict[str, list[int]] = {name: [] for name in self.zones}
 
         for track in tracks:
-            tid  = track.track_id
+            tid = track.track_id
             bbox = track.tlbr
-            cx   = int((bbox[0] + bbox[2]) / 2)
+            cx = int((bbox[0] + bbox[2]) / 2)
             cy = int((bbox[1] + bbox[3]) / 2)
-            
+
             for name, zone in self.zones.items():
-                result = cv2.pointPolygonTest(zone.poly_px, (float(cx), float(cy)), False)
-                if result >= 0:
-                    zone.occupants  += 1
+                inside = cv2.pointPolygonTest(
+                    zone.poly_px, (float(cx), float(cy)), False
+                )
+                if inside >= 0:
+                    zone.occupants += 1
                     zone.active_ids.add(tid)
                     zone_map[name].append(tid)
 
-                    if tid not in zone._prev_ids:
+                    # Count as a new visit only if not present last frame
+                    if tid not in zone.prev_ids:
                         zone.total_visits += 1
 
-                    break
+                    break  # one zone per person
 
         for zone in self.zones.values():
-            zone._prev_ids = set(zone.active_ids)
+            zone.prev_ids = set(zone.active_ids)
 
         return zone_map
 
-    # ── Візуалізація ───────────────────────────────────────────────────────────
+    # ── Drawing ───────────────────────────────────────────────────────
 
     def draw(self, frame: np.ndarray) -> np.ndarray:
-        overlay = frame.copy()
-
         for zone in self.zones.values():
             pts = zone.poly_px.reshape((-1, 1, 2))
 
-            # Напівпрозора заливка
+            # Semi-transparent fill — fresh overlay per zone to avoid bleed
+            overlay = frame.copy()
             cv2.fillPoly(overlay, [zone.poly_px], zone.color)
             frame = cv2.addWeighted(overlay, 0.12, frame, 0.88, 0)
 
-            # Контур
+            # Outline
             cv2.polylines(frame, [pts], isClosed=True,
                           color=zone.color, thickness=2, lineType=cv2.LINE_AA)
 
-            # Центроїд для мітки
+            # Label at centroid
             cx = int(zone.poly_px[:, 0].mean())
             cy = int(zone.poly_px[:, 1].mean())
 
-            label = f"{zone.name}: {zone.occupants}"
-            (tw, th), _ = cv2.getTextSize(
-                label, cv2.FONT_HERSHEY_SIMPLEX, 0.58, 2)
-            lx = max(0, cx - tw // 2)
-            ly = cy
+            label       = f"{zone.name}: {zone.occupants}"
+            (tw, th), _ = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, 0.58, 2)
+            lx          = max(0, cx - tw // 2)
 
             cv2.rectangle(frame,
-                          (lx - 3, ly - th - 6),
-                          (lx + tw + 3, ly + 4),
+                          (lx - 3, cy - th - 6), (lx + tw + 3, cy + 4),
                           zone.color, -1)
-            cv2.putText(frame, label, (lx, ly),
+            cv2.putText(frame, label, (lx, cy),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.58,
                         (255, 255, 255), 2, cv2.LINE_AA)
 

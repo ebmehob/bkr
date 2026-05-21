@@ -4,4 +4,4 @@ input/*
 
 .DS_Store
 
-models
+models/*

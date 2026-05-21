@@ -2,8 +2,8 @@ import cv2
 import numpy as np
 from typing import Dict, List, Tuple
 from collections import deque
-from config import Config
-from analytics import Analytics
+from config.settings import Config
+from core.analytics import Analytics
 
 
 class Visualizer:

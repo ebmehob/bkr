@@ -1,206 +1,10 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Supermarket Tracker</title>
-<style>
-* { margin:0; padding:0; box-sizing:border-box; }
-
-body {
-    background:#0f1117; color:#e2e8f0;
-    font-family:'Segoe UI', system-ui, sans-serif;
-    height:100vh;
-    display:grid;
-    grid-template-rows:56px 1fr 72px;
-    overflow:hidden;
-}
-
-/* Header */
-header {
-    background:#1a1d27; border-bottom:1px solid #2d3148;
-    display:flex; align-items:center; padding:0 24px; gap:12px;
-}
-header h1 { font-size:1.05rem; font-weight:600; color:#f8fafc; }
-.dot {
-    width:10px; height:10px; border-radius:50%;
-    background:#374151; transition:background .3s; flex-shrink:0;
-}
-.dot.live { background:#22c55e; animation:blink 2s infinite; }
-@keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
-.source-badge {
-    margin-left:auto; font-size:.7rem; color:#475569;
-    background:#22263a; border:1px solid #2d3148;
-    padding:4px 10px; border-radius:6px;
-    max-width:260px; overflow:hidden;
-    text-overflow:ellipsis; white-space:nowrap;
-}
-
-/* Main */
-main {
-    display:grid; grid-template-columns:1fr 300px; overflow:hidden;
-}
-
-/* Video */
-.video-panel {
-    background:#000; position:relative;
-    display:flex; align-items:center; justify-content:center;
-    overflow:hidden;
-}
-.video-panel img { max-width:100%; max-height:100%; object-fit:contain; }
-
-/* Sidebar */
-.sidebar {
-    background:#1a1d27; border-left:1px solid #2d3148;
-    overflow-y:auto; padding:14px;
-    display:flex; flex-direction:column; gap:12px;
-}
-
-.card { background:#22263a; border-radius:10px; padding:14px; }
-.card-title {
-    font-size:.67rem; text-transform:uppercase;
-    letter-spacing:.08em; color:#475569; margin-bottom:10px;
-}
-
-/* Metrics */
-.metric-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
-.metric {
-    background:#1a1d27; border-radius:8px; padding:10px; text-align:center;
-}
-.metric .val { font-size:1.5rem; font-weight:700; color:#f8fafc; line-height:1; }
-.metric .lbl { font-size:.6rem; color:#475569; text-transform:uppercase;
-               letter-spacing:.06em; margin-top:4px; }
-.metric.blue .val  { color:#60a5fa; }
-.metric.green .val { color:#4ade80; }
-
-/* Source selector */
-.source-list { display:flex; flex-direction:column; gap:6px; }
-
-.source-item {
-    display:flex; align-items:center; gap:8px;
-    background:#1a1d27; border:1px solid #2d3148;
-    border-radius:7px; padding:8px 10px;
-    cursor:pointer; transition:all .15s;
-}
-.source-item:hover { background:#22263a; border-color:#3b82f6; }
-.source-item.active {
-    background:#1e3a5f; border-color:#3b82f6;
-    box-shadow:0 0 0 1px #3b82f620;
-}
-.source-item .icon { font-size:1rem; flex-shrink:0; }
-.source-item .info { flex:1; min-width:0; }
-.source-item .info .name {
-    font-size:.75rem; color:#e2e8f0;
-    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
-}
-.source-item .info .meta { font-size:.65rem; color:#475569; margin-top:1px; }
-.source-item .check { color:#3b82f6; font-size:.8rem; opacity:0; }
-.source-item.active .check { opacity:1; }
-
-/* Upload */
-.upload-area {
-    border:1px dashed #2d3148; border-radius:8px;
-    padding:14px; text-align:center;
-    cursor:pointer; transition:border-color .15s;
-}
-.upload-area:hover { border-color:#3b82f6; }
-.upload-area input { display:none; }
-.upload-area .upload-icon { font-size:1.4rem; margin-bottom:6px; }
-.upload-area .upload-text { font-size:.72rem; color:#475569; }
-.upload-progress {
-    margin-top:8px; height:3px;
-    background:#0f1117; border-radius:2px; overflow:hidden;
-    display:none;
-}
-.upload-progress-bar {
-    height:100%; background:#3b82f6;
-    transition:width .3s; width:0%;
-}
-
-/* Zone bars */
-.zone-row { margin-bottom:9px; }
-.zone-row:last-child { margin-bottom:0; }
-.zone-top { display:flex; justify-content:space-between; margin-bottom:4px; }
-.zone-name { font-size:.72rem; color:#94a3b8; text-transform:capitalize; }
-.zone-meta { font-size:.67rem; color:#475569; }
-.zone-now  { color:#60a5fa; font-weight:600; }
-.bar-bg    { background:#0f1117; border-radius:4px; height:5px; }
-.bar-fill  {
-    height:100%; border-radius:4px;
-    background:linear-gradient(90deg,#3b82f6,#818cf8);
-    transition:width .5s ease; min-width:3px;
-}
-
-/* Alerts */
-.alert {
-    background:#2d1a1a; border:1px solid #7f1d1d;
-    border-radius:6px; padding:7px 10px;
-    font-size:.70rem; color:#fca5a5; margin-bottom:4px;
-}
-.alert:last-child { margin-bottom:0; }
-.empty { font-size:.70rem; color:#374151; text-align:center; padding:6px 0; }
-
-/* Controls */
-footer {
-    background:#1a1d27; border-top:1px solid #2d3148;
-    display:flex; align-items:center;
-    padding:0 20px; gap:8px; overflow-x:auto;
-}
-
-.btn {
-    display:inline-flex; align-items:center; gap:5px;
-    padding:7px 14px; border-radius:7px; border:none;
-    font-size:.78rem; font-weight:500;
-    cursor:pointer; transition:all .15s;
-    white-space:nowrap; flex-shrink:0;
-}
-.btn:disabled { opacity:.38; cursor:not-allowed; }
-.btn:not(:disabled):active { transform:scale(.95); }
-.btn-start { background:#16a34a; color:#fff; }
-.btn-start:not(:disabled):hover { background:#15803d; }
-.btn-stop  { background:#dc2626; color:#fff; }
-.btn-stop:not(:disabled):hover  { background:#b91c1c; }
-.btn-toggle {
-    background:#22263a; color:#64748b; border:1px solid #2d3148;
-}
-.btn-toggle:not(:disabled):hover { background:#2d3148; color:#e2e8f0; }
-.btn-toggle.on { background:#1e3a5f; color:#60a5fa; border-color:#3b82f6; }
-.btn-action {
-    background:#22263a; color:#64748b; border:1px solid #2d3148;
-}
-.btn-action:not(:disabled):hover { background:#2d3148; color:#e2e8f0; }
-.sep { width:1px; height:30px; background:#2d3148; flex-shrink:0; }
-
-/* Toast */
-#toast {
-    position:fixed; bottom:85px; left:50%;
-    transform:translateX(-50%) translateY(12px);
-    background:#22263a; border:1px solid #374151;
-    color:#e2e8f0; padding:9px 18px;
-    border-radius:8px; font-size:.78rem;
-    opacity:0; transition:all .25s;
-    pointer-events:none; z-index:999;
-    white-space:nowrap;
-}
-#toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
-
-/* Scrollbar */
-::-webkit-scrollbar { width:4px; }
-::-webkit-scrollbar-thumb { background:#2d3148; border-radius:2px; }
-
-/* Refresh btn */
-.card-header {
-    display:flex; justify-content:space-between; align-items:center;
-    margin-bottom:10px;
-}
-.card-header .card-title { margin-bottom:0; }
-.refresh-btn {
-    background:none; border:none; color:#475569;
-    cursor:pointer; font-size:.8rem; padding:2px 4px;
-    border-radius:4px; transition:color .15s;
-}
-.refresh-btn:hover { color:#94a3b8; }
-</style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Supermarket Tracker</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
 
@@ -238,6 +42,12 @@ footer {
                     <div class="lbl">Avg FPS</div>
                 </div>
             </div>
+            <canvas id="occ-chart" height="48"></canvas>
+            <div class="chart-labels">
+                <span id="occ-min">0</span>
+                <span>occupancy over time</span>
+                <span id="occ-max">0</span>
+            </div>
         </div>
 
         <!-- Source selection -->
@@ -246,13 +56,9 @@ footer {
                 <div class="card-title">📂 Video Source</div>
                 <button class="refresh-btn" onclick="loadSources()" title="Refresh">↻</button>
             </div>
-
-            <!-- File list -->
             <div class="source-list" id="source-list">
                 <div class="empty">Scanning…</div>
             </div>
-
-            <!-- Upload -->
             <div class="upload-area" style="margin-top:10px"
                  onclick="document.getElementById('file-input').click()"
                  ondragover="event.preventDefault()"
@@ -272,6 +78,34 @@ footer {
         <div class="card">
             <div class="card-title">Zone Activity</div>
             <div id="zones"><div class="empty">No data yet</div></div>
+        </div>
+
+        <!-- Session summary -->
+        <div class="card">
+            <div class="card-title">📊 Session Summary</div>
+            <div class="metric-grid">
+                <div class="metric">
+                    <div class="val" id="s-peak">—</div>
+                    <div class="lbl">Peak People</div>
+                </div>
+                <div class="metric">
+                    <div class="val" id="s-avg">—</div>
+                    <div class="lbl">Avg Occupancy</div>
+                </div>
+            </div>
+            <div id="s-peak-label"></div>
+        </div>
+
+        <!-- Zone dwell times -->
+        <div class="card">
+            <div class="card-title">⏱ Zone Dwell Times</div>
+            <div id="zone-dwell"><div class="empty">No data yet</div></div>
+        </div>
+
+        <!-- Zone flow -->
+        <div class="card">
+            <div class="card-title">🔀 Zone Flow</div>
+            <div id="zone-flow"><div class="empty">No transitions yet</div></div>
         </div>
 
         <!-- Alerts -->
@@ -294,311 +128,11 @@ footer {
     <button class="btn btn-action" onclick="apiScreenshot()">📸 Snapshot</button>
     <button class="btn btn-action" onclick="dl('csv')">⬇ CSV</button>
     <button class="btn btn-action" onclick="dl('heatmap')">⬇ Heatmap</button>
+    <button class="btn btn-action" onclick="dl('timeline')">⬇ Timeline</button>
 </footer>
 
 <div id="toast"></div>
 
-<script>
-let pollId    = null;
-let maxVisit  = 1;
-let currentSrc = "";
-
-let previewActive = false;
-let wasRunning    = false;
-
-
-function togglePreview() {
-    previewActive ? stopPreview() : startPreview();
-}
-
-async function startPreview() {
-    if (!currentSrc) { toast("⚠ Select a source first"); return; }
-    const r = await fetch("/api/preview/start", { method: "POST" });
-    const d = await r.json();
-    if (d.error) { toast("⚠ " + d.error); return; }
-    if (d.status === "preview_started") {
-        previewActive = true;
-        const btn = document.getElementById("b-preview");
-        btn.classList.add("on");
-        btn.textContent = "👁 Stop Preview";
-        toast("Preview ▶ " + currentSrc.split("/").pop());
-    }
-}
-
-async function stopPreview() {
-    await fetch("/api/preview/stop", { method: "POST" });
-    previewActive = false;
-    const btn = document.getElementById("b-preview");
-    btn.classList.remove("on");
-    btn.textContent = "👁 Preview";
-    toast("Preview stopped");
-}
-
-// ── Source management ─────────────────────────────────────────────────
-
-async function loadSources() {
-    const r = await fetch("/api/sources");
-    const d = await r.json();
-    currentSrc = d.current || "";
-    renderSources(d.files, d.webcams, d.current);
-    updateBadge(d.current);
-}
-
-function renderSources(files, webcams, current) {
-    const el = document.getElementById("source-list");
-    const items = [];
-
-    webcams.forEach(w => {
-        items.push(sourceItem(w.path, "📷", w.name, "Webcam", current));
-    });
-
-    files.forEach(f => {
-        items.push(sourceItem(f.path, "🎬", f.name, f.size, current));
-    });
-
-    el.innerHTML = items.length
-        ? items.join("")
-        : '<div class="empty">No video files in input/ folder</div>';
-}
-
-function sourceItem(path, icon, name, meta, current) {
-    const active = path === current ? "active" : "";
-    const esc    = path.replace(/"/g, "&quot;");
-    return `
-    <div class="source-item ${active}" onclick="selectSource('${esc}')">
-        <span class="icon">${icon}</span>
-        <div class="info">
-            <div class="name">${name}</div>
-            <div class="meta">${meta}</div>
-        </div>
-        <span class="check">✓</span>
-    </div>`;
-}
-
-async function selectSource(path) {
-    const r = await fetch("/api/set_source", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ source: path }),
-    });
-    const d = await r.json();
-    if (d.error) { toast("⚠ " + d.error); return; }
-
-    currentSrc = path;
-    updateBadge(path);
-    loadSources();
-    toast("Source: " + path.split("/").pop());
-
-    startPreview(); 
-}
-
-function updateBadge(src) {
-    const el = document.getElementById("source-badge");
-    if (!src) { el.textContent = "No source selected"; return; }
-    const name = src.isdigit ? `Webcam ${src}` : src.split("/").pop();
-    el.textContent = src.match(/^\d+$/) ? `Webcam ${src}` : src.split("/").pop();
-}
-
-// ── File upload ───────────────────────────────────────────────────────
-
-function handleDrop(e) {
-    e.preventDefault();
-    const f = e.dataTransfer.files[0];
-    if (f) uploadFile(f);
-}
-
-async function uploadFile(file) {
-    if (!file) return;
-
-    const prog = document.getElementById("upload-progress");
-    const bar  = document.getElementById("upload-bar");
-    prog.style.display = "block";
-    bar.style.width = "0%";
-
-    const fd = new FormData();
-    fd.append("file", file);
-
-    // Fake progress while uploading
-    let pct = 0;
-    const tick = setInterval(() => {
-        pct = Math.min(pct + 8, 85);
-        bar.style.width = pct + "%";
-    }, 120);
-
-    try {
-        const r = await fetch("/api/upload", { method: "POST", body: fd });
-        const d = await r.json();
-        clearInterval(tick);
-
-        if (d.error) {
-            bar.style.background = "#dc2626";
-            toast("⚠ " + d.error);
-        } else {
-            bar.style.width = "100%";
-            toast(`Uploaded: ${d.name}`);
-            currentSrc = d.path;
-            updateBadge(d.path);
-            loadSources();
-        }
-    } catch(e) {
-        clearInterval(tick);
-        toast("Upload failed");
-    }
-
-    setTimeout(() => { prog.style.display = "none"; bar.style.width = "0%";
-                       bar.style.background = "#3b82f6"; }, 1500);
-}
-
-// ── Tracking control ──────────────────────────────────────────────────
-
-async function apiStart() {
-    if (!currentSrc) { toast("⚠ Select a source first"); return; }
-
-    const r = await fetch("/api/start", { method: "POST" });
-    const d = await r.json();
-    if (d.error) { toast("⚠ " + d.error); return; }
-
-    if (d.status === "started" || d.status === "already_running") {
-        // Preview stops server-side; sync button state
-        previewActive = false;
-        const btn = document.getElementById("b-preview");
-        btn.classList.remove("on");
-        btn.textContent = "👁 Preview";
-
-        setRunning(true);
-        wasRunning = true;
-        startPoll();
-        toast("Tracking started ▶");
-    }
-}
-
-async function apiStop() {
-    await fetch("/api/stop", { method: "POST" });
-    wasRunning = false;
-    setRunning(false);
-    stopPoll();
-    toast("Stopping — saving outputs…");
-    setTimeout(startPreview, 2500);
-}
-
-function renderStats(d) {
-    document.getElementById("m-now").textContent    = d.people_now   ?? 0;
-    document.getElementById("m-unique").textContent = d.unique_total ?? 0;
-    document.getElementById("m-frames").textContent = d.frame_count  ?? 0;
-    document.getElementById("m-fps").textContent    = d.avg_fps      ?? 0;
-
-    document.getElementById("dot").classList.toggle("live", d.running);
-
-    // Detect natural end (video file finished on its own)
-    if (wasRunning && !d.running && pollId) {
-        stopPoll();
-        setRunning(false);
-        wasRunning = false;
-        toast("✅ Video ended — outputs saved");
-        // Don't auto-restart preview; user can click Preview if needed
-    }
-    wasRunning = d.running;
-
-    renderZones(d.zones  || {});
-    renderAlerts(d.alerts || []);
-}
-
-async function apiToggle(what) {
-    const r = await fetch(`/api/toggle_${what}`, { method: "POST" });
-    const d = await r.json();
-    const val = d[what];
-    const id  = what === "heatmap" ? "b-heat" : "b-zones";
-    document.getElementById(id).classList.toggle("on", val);
-    toast(`${what.charAt(0).toUpperCase()+what.slice(1)} ${val ? "ON" : "OFF"}`);
-}
-
-async function apiScreenshot() {
-    const r = await fetch("/api/screenshot", { method: "POST" });
-    const d = await r.json();
-    toast(d.saved ? `Snapshot → ${d.saved}` : "No frame yet");
-}
-
-function dl(type) {
-    window.location.href = `/api/download/${type}`;
-    toast(`Downloading ${type}…`);
-}
-
-// ── Stats polling ─────────────────────────────────────────────────────
-
-function startPoll() {
-    if (pollId) return;
-    pollId = setInterval(fetchStats, 1000);
-}
-function stopPoll() { clearInterval(pollId); pollId = null; }
-
-async function fetchStats() {
-    try {
-        const r = await fetch("/api/stats");
-        const d = await r.json();
-        renderStats(d);
-    } catch(e) {}
-}
-
-function renderStats(d) {
-    document.getElementById("m-now").textContent    = d.people_now   ?? 0;
-    document.getElementById("m-unique").textContent = d.unique_total ?? 0;
-    document.getElementById("m-frames").textContent = d.frame_count  ?? 0;
-    document.getElementById("m-fps").textContent    = d.avg_fps      ?? 0;
-
-    document.getElementById("dot").classList.toggle("live", d.running);
-    if (!d.running && pollId) { stopPoll(); setRunning(false); }
-
-    renderZones(d.zones  || {});
-    renderAlerts(d.alerts || []);
-}
-
-function renderZones(zones) {
-    const el      = document.getElementById("zones");
-    const entries = Object.entries(zones);
-    if (!entries.length) { el.innerHTML = '<div class="empty">No data yet</div>'; return; }
-
-    maxVisit = Math.max(1, ...entries.map(([,z]) => z.total));
-    el.innerHTML = entries.map(([name, z]) => {
-        const pct  = Math.round(z.total / maxVisit * 100);
-        const nowH = z.current > 0
-            ? `<span class="zone-now">${z.current} · </span>` : "";
-        return `
-        <div class="zone-row">
-          <div class="zone-top">
-            <span class="zone-name">${name}</span>
-            <span class="zone-meta">${nowH}${z.total} visits</span>
-          </div>
-          <div class="bar-bg"><div class="bar-fill" style="width:${pct}%"></div></div>
-        </div>`;
-    }).join("");
-}
-
-function renderAlerts(alerts) {
-    const el = document.getElementById("alerts");
-    el.innerHTML = alerts.length
-        ? alerts.map(a => `<div class="alert">${a}</div>`).join("")
-        : '<div class="empty">No alerts</div>';
-}
-
-// ── UI helpers ────────────────────────────────────────────────────────
-
-function setRunning(on) {
-    document.getElementById("b-start").disabled = on;
-    document.getElementById("b-stop").disabled  = !on;
-    document.getElementById("dot").classList.toggle("live", on);
-}
-
-let toastT = null;
-function toast(msg) {
-    const el = document.getElementById("toast");
-    el.textContent = msg;
-    el.classList.add("show");
-    clearTimeout(toastT);
-    toastT = setTimeout(() => el.classList.remove("show"), 2800);
-}
-
-// ── Init ──────────────────────────────────────────────────────────────
-loadSources();
-</script>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
 </body>
 </html>

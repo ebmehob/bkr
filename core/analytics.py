@@ -39,6 +39,160 @@ class Analytics:
         self._hmap_h:  int = 0
         self._hmap_w:  int = 0
 
+        self.occupancy_timeline:    list = []   # [(frame, elapsed_sec, count)]
+        self.zone_dwell_times:      dict = {}   # {zone: [sec, ...]}
+        self.transitions:           list = []   # [(frame, tid, from_zone, to_zone)]
+
+        self._track_last_zone:      dict = {}   # {tid: zone | None}
+        self._track_zone_entry_f:   dict = {}   # {tid: entry_frame}
+
+        self.TIMELINE_SAMPLE_EVERY: int   = 15   # record occupancy every N frames
+
+    @staticmethod
+    def _get_tid(t):
+        """Robustly extract integer track ID (handles tensor wrapping)."""
+        for attr in ("id", "track_id"):
+            val = getattr(t, attr, None)
+            if val is not None:
+                try:
+                    return int(val[0]) if hasattr(val, "__len__") else int(val)
+                except (TypeError, IndexError, ValueError):
+                    continue
+        return None
+
+    @staticmethod
+    def _get_centroid(t):
+        """Return (cx, cy) from a track regardless of bbox attribute name."""
+        try:
+            if   hasattr(t, "xyxy"): box = t.xyxy[0] if hasattr(t.xyxy, "__getitem__") else t.xyxy
+            elif hasattr(t, "tlbr"): box = t.tlbr
+            elif hasattr(t, "bbox"): box = t.bbox
+            else: return None
+            x1, y1, x2, y2 = float(box[0]), float(box[1]), float(box[2]), float(box[3])
+            return (x1 + x2) / 2.0, (y1 + y2) / 2.0
+        except Exception:
+            return None
+
+    @staticmethod
+    def _invert_zone_map(zone_map: dict) -> dict:
+        """
+        Normalise zone_map to {track_id: zone_name}.
+        Handles both {zone: [ids]} and {id: zone} formats.
+        """
+        if not zone_map:
+            return {}
+        first_val = next(iter(zone_map.values()))
+        if isinstance(first_val, (list, set, tuple)):
+            inv = {}
+            for zone, ids in zone_map.items():
+                for tid in ids:
+                    try: inv[int(tid)] = zone
+                    except (TypeError, ValueError): pass
+            return inv
+        return {int(k): v for k, v in zone_map.items()}
+    
+    def _collect_occupancy(self, count: int, fps: float):
+        if self.frame_count % self.TIMELINE_SAMPLE_EVERY:
+            return
+        elapsed = round(self.frame_count / max(fps, 1.0), 2)
+        self.occupancy_timeline.append((self.frame_count, elapsed, count))
+
+    def _collect_zone_stats(self, tracks, tid_zone: dict, fps: float):
+        active = set()
+
+        for t in tracks:
+            tid = self._get_tid(t)
+            if tid is None:
+                continue
+            active.add(tid)
+
+            cur  = tid_zone.get(tid)                           # zone or None
+            prev = self._track_last_zone.get(tid, "<<NEW>>")
+
+            if prev == "<<NEW>>":                              # first appearance
+                self._track_last_zone[tid] = cur
+                if cur is not None:
+                    self._track_zone_entry_f[tid] = self.frame_count
+                continue
+
+            if cur == prev:
+                continue                                        # still in same zone
+
+            # ── zone change ────────────────────────────────────────────
+            if prev is not None and tid in self._track_zone_entry_f:
+                dwell = (self.frame_count - self._track_zone_entry_f[tid]) / max(fps, 1.0)
+                self.zone_dwell_times.setdefault(prev, []).append(round(dwell, 2))
+
+            self.transitions.append(
+                (self.frame_count, tid, prev or "outside", cur or "outside")
+            )
+            self._track_last_zone[tid] = cur
+            if cur is not None:
+                self._track_zone_entry_f[tid] = self.frame_count
+            else:
+                self._track_zone_entry_f.pop(tid, None)
+
+        # ── finalise disappeared tracks ────────────────────────────────
+        for tid in set(self._track_last_zone) - active:
+            zone = self._track_last_zone.pop(tid, None)
+            if zone and tid in self._track_zone_entry_f:
+                dwell = (self.frame_count - self._track_zone_entry_f.pop(tid)) / max(fps, 1.0)
+                self.zone_dwell_times.setdefault(zone, []).append(round(dwell, 2))
+
+    # ── derived statistics ─────────────────────────────────────────────
+
+    def get_summary_stats(self) -> dict:
+        counts = [r[2] for r in self.occupancy_timeline] or [0]
+        peak_r = max(self.occupancy_timeline, key=lambda r: r[2], default=(0, 0.0, 0))
+
+        zone_dwell = {}
+        for zone, dwells in self.zone_dwell_times.items():
+            if not dwells:
+                continue
+            sd = sorted(dwells)
+            zone_dwell[zone] = {
+                "avg":    round(sum(sd) / len(sd), 1),
+                "median": round(sd[len(sd) // 2], 1),
+                "max":    round(sd[-1], 1),
+                "visits": len(sd),
+            }
+
+        total_u = max(self.total_unique, 1)
+        zone_conversion = {
+            z: round(info["visits"] / total_u * 100, 1)
+            for z, info in zone_dwell.items()
+        }
+
+        matrix: dict[str, int] = {}
+        for _, _, frm, to in self.transitions:
+            if frm != "outside" and to != "outside":
+                key = f"{frm} → {to}"
+                matrix[key] = matrix.get(key, 0) + 1
+        top_transitions = dict(sorted(matrix.items(), key=lambda kv: -kv[1])[:8])
+
+        return {
+            "peak_occupancy":  {"count": peak_r[2], "elapsed_sec": peak_r[1]},
+            "avg_occupancy":   round(sum(counts) / len(counts), 1),
+            "zone_dwell":      zone_dwell,
+            "zone_conversion": zone_conversion,
+            "top_transitions": top_transitions,
+        }
+
+    # ── extra save methods ─────────────────────────────────────────────
+
+    def save_timeline_csv(self, path: str):
+        """Occupancy over time."""
+        import csv
+        with open(path, "w", newline="") as f:
+            w = csv.writer(f)
+            w.writerow(["frame", "elapsed_sec", "people_count"])
+            w.writerows(self.occupancy_timeline)
+
+    def save_summary_json(self, path: str):
+        import json
+        with open(path, "w") as f:
+            json.dump(self.get_summary_stats(), f, indent=2)
+
     # ──────────────────────────────────────────────────────────────────
     # Initialisation
     # ──────────────────────────────────────────────────────────────────
@@ -108,6 +262,10 @@ class Analytics:
                     if not hist or hist[-1] != zname:
                         hist.append(zname)
                     break   # one person → one zone
+
+        _tz = self._invert_zone_map(zone_map)
+        self._collect_occupancy(len(tracks), fps)
+        self._collect_zone_stats(tracks, _tz, fps)
 
         return active_ids
 

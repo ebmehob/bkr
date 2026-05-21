@@ -95,8 +95,8 @@ class ZoneManager:
             tid  = track.track_id
             bbox = track.tlbr
             cx   = int((bbox[0] + bbox[2]) / 2)
-            cy   = int(bbox[3])          # нижній центр
-
+            cy = int((bbox[1] + bbox[3]) / 2)
+            
             for name, zone in self.zones.items():
                 result = cv2.pointPolygonTest(zone.poly_px, (float(cx), float(cy)), False)
                 if result >= 0:
@@ -104,13 +104,11 @@ class ZoneManager:
                     zone.active_ids.add(tid)
                     zone_map[name].append(tid)
 
-                    # ▼ ЦЕЙ РЯДОК БУВ ВІДСУТНІЙ — лічильник ніколи не рахувався
                     if tid not in zone._prev_ids:
                         zone.total_visits += 1
 
                     break
 
-        # Зберігаємо поточні id для порівняння на наступному кадрі
         for zone in self.zones.values():
             zone._prev_ids = set(zone.active_ids)
 

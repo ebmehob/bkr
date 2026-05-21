@@ -1,0 +1,15 @@
+name: bkrtest
+channels:
+  - conda-forge
+  - defaults
+dependencies:
+  - python=3.12
+  - pip
+  - pip:
+    - flask>=3.0
+    - opencv-python>=4.9
+    - numpy>=1.26
+    - ultralytics>=8.2
+    - lap>=0.5.12
+
+    # install torch separately after: see README

@@ -550,6 +550,7 @@ flask>=3.0
 opencv-python>=4.9
 numpy>=1.26
 ultralytics>=8.2
+lap>=0.5.12
 
 # PyTorch: install separately — see PyTorch installation section above
 ```

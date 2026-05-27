@@ -5,3 +5,10 @@ input/*
 .DS_Store
 
 models/*
+
+.coverage
+
+/experiments/*
+
+!/experiments/*.py
+

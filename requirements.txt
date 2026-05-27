@@ -1,0 +1,13 @@
+flask>=3.0
+opencv-python>=4.9
+numpy>=1.26
+ultralytics>=8.2
+lap>=0.5.12
+
+# PyTorch: install separately — platform-specific
+# macOS (Apple Silicon / Intel):
+#   pip install torch torchvision
+# Linux / Windows (CUDA 12.1):
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu121
+# Linux / Windows (CPU only):
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu

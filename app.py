@@ -528,4 +528,6 @@ def api_download_timeline():
 if __name__ == "__main__":
     print("\n  Supermarket Tracker — Web UI")
     print("  http://localhost:5001\n")
+    print(f"Configured Backend Device: {cfg.DEVICE.upper()} \n")
+
     app.run(host="0.0.0.0", port=5001, debug=False, threaded=True)

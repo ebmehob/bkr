@@ -45,6 +45,7 @@ class PersonTracker:
         """Run detection + tracking on one frame."""
         results = self.model.track(
             source  = frame,
+            imgsz = (1280, 736),
             conf    = self.conf,
             iou     = self.iou,
             classes = [self.PERSON_CLASS],

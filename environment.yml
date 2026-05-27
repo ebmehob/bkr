@@ -1,4 +1,4 @@
-name: bkrtest
+name: bkr
 channels:
   - conda-forge
   - defaults

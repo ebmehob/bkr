@@ -8,7 +8,7 @@ Usage:
     python eval_detector.py --source input/videoplayback.mp4 --model models/yolov8s.pt
     python eval_detector.py --source input/videoplayback.mp4 --model models/yolov8m.pt
 
-Результати зберігаються у eval_<model_name>.json
+Результати зберігаються у experiments/results/own_video/eval_<model_name>.json
 """
 
 import json, argparse, sys
@@ -24,8 +24,9 @@ sys.path.insert(0, str(ROOT))
 from config.settings import Config
 from core.tracker import PersonTracker
 
-GT_FILE       = HERE / "gt_annotations.json"
-IOU_THRESHOLD = 0.35
+RESULTS_DIR   = HERE / "results" / "own_video"
+GT_FILE       = RESULTS_DIR / "gt_annotations.json"
+IOU_THRESHOLD = 0.4
 
 
 def iou(boxA, boxB):
@@ -149,7 +150,8 @@ def run(source: str, model_path: str):
         "f1":        round(f1, 4),
         "frames": frame_results,
     }
-    out = HERE / f"eval_{model_name}.json"
+    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    out = RESULTS_DIR / f"eval_{model_name}.json"
     with open(out, "w", encoding="utf-8") as f:
         json.dump(report, f, indent=2, ensure_ascii=False)
     print(f"\n  Збережено → {out.resolve()}")

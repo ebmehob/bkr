@@ -31,7 +31,7 @@ class Config:
 
     # ── Detection ──────────────────────────────────────────────────────
     CONFIDENCE      = 0.4
-    IOU_THRESHOLD   = 0.5
+    IOU_THRESHOLD   = 0.4
     PERSON_CLASS_ID = 0      # COCO class 0 = person
 
     # ── Video ──────────────────────────────────────────────────────────

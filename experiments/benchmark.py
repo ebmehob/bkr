@@ -6,7 +6,7 @@ Usage (з будь-якої директорії):
     conda activate bkr
     python experiments/benchmark.py --source input/videoplayback.mp4
 
-Результат → experiments/benchmark_results.json
+Результат → experiments/results/own_video/benchmark_results.json
 """
 
 import json, time, argparse, sys
@@ -28,7 +28,7 @@ MODELS = [
     ("yolov8s", ROOT / "models" / "yolov8s.pt"),
     ("yolov8m", ROOT / "models" / "yolov8m.pt"),
 ]
-OUT_FILE = HERE / "benchmark_results.json"
+OUT_FILE = HERE / "results" / "own_video" / "benchmark_results.json"
 
 
 def run_benchmark(source: str, max_frames: int = 200):

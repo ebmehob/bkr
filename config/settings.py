@@ -3,6 +3,7 @@
 # ============================================================
 from pathlib import Path
 import torch
+import yaml
 
 
 def _get_device() -> str:
@@ -81,6 +82,15 @@ class Config:
     "backzone": [(0.378, 0.1542), (0.4465, 0.0056), (0.0055, 0.0458), (0.037, 0.2194), (0.1504, 0.2167), (0.2126, 0.1972), (0.2535, 0.2778)],
     "leftshelf": [(0.4024, 0.5819), (0.5252, 0.8236), (0.5315, 0.9917), (0.0094, 0.9917), (0.0055, 0.6528), (0.1465, 0.6833), (0.174, 0.5972), (0.2496, 0.5806), (0.2858, 0.7042)],
     }
+
+    # ── Tracker buffer (read from bytetrack.yaml) ─────────────────────
+    @property
+    def TRACK_BUFFER(self) -> int:
+        try:
+            with open(self.TRACKER_CFG) as f:
+                return int(yaml.safe_load(f).get("track_buffer", 30))
+        except Exception:
+            return 30
 
     # ── Colour palette (BGR) ───────────────────────────────────────────
     COLOR_PALETTE = [

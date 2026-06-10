@@ -15,7 +15,10 @@ class Zone:
     occupants:    int = 0
     total_visits: int = 0
     active_ids:   set[int] = field(default_factory=set, repr=False)
-    prev_ids:     set[int] = field(default_factory=set, init=False, repr=False)
+    _prev_ids:    set[int] = field(default_factory=set, init=False, repr=False)
+    # Maps track id → frame number when it last left this zone.
+    # Used to avoid re-counting the same person when the tracker briefly drops them.
+    _left_frame:  dict     = field(default_factory=dict, init=False, repr=False)
 
 
 class ZoneManager:
@@ -38,15 +41,22 @@ class ZoneManager:
         (200, 200, 100), (100, 200, 200), (200, 100, 200),
     ]
 
-    def __init__(self, zone_config: dict, frame_w: int, frame_h: int):
+    def __init__(self, zone_config: dict, frame_w: int, frame_h: int,
+                 reentry_cooldown: int = 30):
         """
         zone_config accepts two formats per zone:
 
         Rectangle  →  (x1_norm, y1_norm, x2_norm, y2_norm)
         Polygon    →  [(x_norm, y_norm), ...]
+
+        reentry_cooldown: frames a track must be absent from a zone before
+        a re-entry is counted as a new visit. Should match track_buffer in
+        bytetrack.yaml so brief tracker drops are not counted twice.
         """
         self.zones: dict[str, Zone] = {}
         self._color_idx = 0
+        self._reentry_cooldown = reentry_cooldown
+        self._frame = 0
 
         for name, shape in zone_config.items():
             color   = self._get_color(name)
@@ -93,6 +103,8 @@ class ZoneManager:
         Assign each track to at most one zone (first polygon match wins).
         Returns mapping  zone_name → [track_ids currently inside].
         """
+        self._frame += 1
+
         for zone in self.zones.values():
             zone.occupants = 0
             zone.active_ids.clear()
@@ -114,14 +126,20 @@ class ZoneManager:
                     zone.active_ids.add(tid)
                     zone_map[name].append(tid)
 
-                    # Count as a new visit only if not present last frame
-                    if tid not in zone.prev_ids:
-                        zone.total_visits += 1
+                    # Count as new visit only if the track wasn't here last frame
+                    # AND has been absent long enough to rule out a tracker drop.
+                    if tid not in zone._prev_ids:
+                        last_left = zone._left_frame.get(tid, -(self._reentry_cooldown + 1))
+                        if self._frame - last_left > self._reentry_cooldown:
+                            zone.total_visits += 1
 
                     break  # one zone per person
 
         for zone in self.zones.values():
-            zone.prev_ids = set(zone.active_ids)
+            # Record the frame each track left this zone
+            for tid in zone._prev_ids - zone.active_ids:
+                zone._left_frame[tid] = self._frame
+            zone._prev_ids = set(zone.active_ids)
 
         return zone_map
 

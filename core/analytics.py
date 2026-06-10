@@ -410,6 +410,10 @@ class Analytics:
             return self.last_seen[tid] - self.first_seen[tid]
         return 0.0
 
+    def get_valid_unique(self, min_dwell: float) -> int:
+        """Count of unique tracks whose dwell time meets the minimum threshold."""
+        return sum(1 for tid in self.seen_ids if self.get_dwell_time(tid) >= min_dwell)
+
     def get_avg_fps(self) -> float:
         return sum(self.fps_history) / max(len(self.fps_history), 1)
 

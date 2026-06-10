@@ -196,7 +196,7 @@ def tracking_loop(source: str):
     frame_h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
     fps_src = cap.get(cv2.CAP_PROP_FPS) or 25.0
 
-    zone_mgr = ZoneManager(cfg.ZONES, frame_w, frame_h)
+    zone_mgr = ZoneManager(cfg.ZONES, frame_w, frame_h, reentry_cooldown=cfg.TRACK_BUFFER)
     analytics.init_heatmap(frame_h, frame_w)
 
     writer = cv2.VideoWriter(
@@ -265,7 +265,7 @@ def tracking_loop(source: str):
                 "running":      True,
                 "frame_count":  analytics.frame_count,
                 "people_now":   len(tracks),
-                "unique_total": analytics.total_unique,
+                "unique_total": analytics.get_valid_unique(cfg.MIN_TRACK_DWELL_SEC),
                 "avg_fps":      round(analytics.get_avg_fps(), 1),
                 "zones":        zone_stats,
                 "alerts":       [str(a) for a in alerts[:5]],
@@ -458,9 +458,18 @@ def api_stats():
 def api_summary():
     with state.lock:
         analytics = state.analytics
+        zone_mgr  = state.zone_mgr
     if not analytics:
         return jsonify({})
-    return jsonify(analytics.get_summary_stats())
+    stats = analytics.get_summary_stats()
+    # ZoneManager.total_visits is the authoritative entry count; zone_dwell_times
+    # only records completed visits (exit events), so it lags during live tracking.
+    if zone_mgr:
+        zone_dwell = stats.get("zone_dwell", {})
+        for zone_name, zone in zone_mgr.zones.items():
+            if zone_name in zone_dwell:
+                zone_dwell[zone_name]["visits"] = zone.total_visits
+    return jsonify(stats)
 
 
 # ── Routes — downloads ────────────────────────────────────────────────
